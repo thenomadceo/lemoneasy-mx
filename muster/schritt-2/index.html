@@ -26,7 +26,35 @@ fbq('track', 'PageView');
 window.dataLayer = window.dataLayer || [];
 function gtag(){dataLayer.push(arguments);}
 gtag('js', new Date());
+// The hero variant the visitor saw on the form page (sessionStorage from
+// muster/index.html; 'control' when it is gone).
+window.__heroVariant = (function () { try { return sessionStorage.getItem('lemoneasy_de_hero') || 'control'; } catch (e) { return 'control'; } })();
+gtag('set', 'user_properties', { hero_variant: window.__heroVariant });
 gtag('config', 'G-18X7J9MPBW');
+try { window.clarity('set', 'hero_variant', window.__heroVariant); } catch (e) {}
+window.leTrack = function (name, params) {
+  var p = { hero_variant: window.__heroVariant, page: 'muster' };
+  for (var k in (params || {})) if (Object.prototype.hasOwnProperty.call(params, k)) p[k] = params[k];
+  try { gtag('event', name, p); } catch (e) {}
+};
+// js_error logger, same as the form page (spec 2d): at most 3 per page view.
+(function () {
+  var sent = 0;
+  function host(src) { try { return src ? new URL(src, window.location.href).host : 'inline'; } catch (e) { return 'unknown'; } }
+  function report(message, src, line) {
+    if (sent >= 3) return;
+    sent += 1;
+    try {
+      window.leTrack('js_error', { message: String(message || '').slice(0, 100), source_host: host(src), line: Number(line) || 0 });
+      if (window.clarity) window.clarity('event', 'js_error');
+    } catch (e) {}
+  }
+  window.addEventListener('error', function (e) { report(e && e.message, e && e.filename, e && e.lineno); });
+  window.addEventListener('unhandledrejection', function (e) {
+    var r = e && e.reason;
+    report(r && r.message ? r.message : String(r), '', 0);
+  });
+})();
 </script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -47,6 +75,11 @@ gtag('config', 'G-18X7J9MPBW');
   .marker{font-family:'Permanent Marker','Marker Felt Wide',cursive;font-weight:400;}
   .btn{display:inline-block;background:#FFF000;color:#0a0a08;text-decoration:none;font-size:18px;font-weight:bold;padding:16px 28px;border-radius:8px;}
   .btn:hover{background:#fff;color:#0a0a08;}
+  .btn{border:none;cursor:pointer;font-family:'Carme',sans-serif;}
+  .field{display:flex;flex-direction:column;gap:6px;font-size:15px;color:#d8d6cc;}
+  .field select,.field textarea{background:#fff;border:none;border-radius:6px;padding:14px;font-size:17px;color:#0a0a08;width:100%;font-family:'Carme',sans-serif;}
+  .field textarea{min-height:88px;resize:vertical;}
+  select:focus,textarea:focus{outline:3px solid #FFF000;outline-offset:0;}
 </style>
 </head>
 <body>
@@ -58,6 +91,62 @@ gtag('config', 'G-18X7J9MPBW');
     <div style="max-width:560px;">
       <p id="badge" style="display:inline-block;background:#7AD03A;color:#0a0a08;font-size:14px;letter-spacing:.12em;text-transform:uppercase;padding:6px 12px;border-radius:4px;margin:0 0 20px;">Anfrage eingegangen</p>
       <h1 class="marker" style="font-size:clamp(30px,5vw,46px);line-height:1.15;margin:0 0 18px;"><span id="greeting"></span><span id="h1text">Wir rufen Sie persönlich an.</span></h1>
+      <!-- Schritt 2 (2026-12-10): die fünf Fragen, die vorher Pflicht im
+           Formular waren, jetzt freiwillig. Nur sichtbar, wenn die Anfrage
+           gespeichert ist (lemoneasy_de_saved === '1') UND die E-Mail aus
+           Schritt 1 in sessionStorage liegt; sonst ohne E-Mail nichts posten.
+           Gleiche Optionswerte wie vorher, damit alte und neue Leads
+           vergleichbar bleiben. Kein Lead-Pixel, kein generate_lead. -->
+      <div id="details-block" hidden style="background:#12120e;border:2px solid #FFF000;border-radius:10px;padding:22px 24px;margin:0 0 24px;">
+        <p class="marker" style="font-size:22px;line-height:1.3;color:#FFF000;margin:0 0 16px;">Damit Peter sich vorbereiten kann: fünf kurze Fragen (optional)</p>
+        <form id="details-form" style="display:flex;flex-direction:column;gap:16px;">
+          <label class="field">Art des Betriebs
+            <select name="art">
+              <option value="" selected>Bitte wählen</option>
+              <option value="restaurant">Restaurant</option>
+              <option value="bar">Bar</option>
+              <option value="hotel">Hotel</option>
+              <option value="cafe">Café</option>
+              <option value="kantine">Kantine / Betriebsgastronomie</option>
+              <option value="sonstiges">Sonstiger Betrieb</option>
+            </select>
+          </label>
+          <label class="field">Anzahl Sitzplätze
+            <select name="sitzplaetze">
+              <option value="" selected>Bitte wählen</option>
+              <option value="unter_50">Unter 50</option>
+              <option value="50_150">50 bis 150</option>
+              <option value="ueber_150">Über 150</option>
+            </select>
+          </label>
+          <label class="field">Zitronen pro Woche, grob geschätzt
+            <select name="zitronenProWoche">
+              <option value="" selected>Bitte wählen</option>
+              <option value="unter_20">Unter 20</option>
+              <option value="20_50">20 bis 50</option>
+              <option value="50_100">50 bis 100</option>
+              <option value="ueber_100">Über 100</option>
+            </select>
+          </label>
+          <label class="field">Wenn das Musterstück bei Ihren Gästen ankommt, wie groß wäre die erste Bestellung?
+            <select name="ersteBestellung">
+              <option value="" selected>Bitte wählen</option>
+              <option value="unter_20">Unter 20 Stück</option>
+              <option value="20_50">20 bis 50 Stück</option>
+              <option value="50_100">50 bis 100 Stück</option>
+              <option value="mehrere_haeuser">Mehrere Häuser</option>
+              <option value="unsicher">Noch offen</option>
+              <option value="kein_bedarf">Nur das Musterstück, kein weiterer Bedarf</option>
+            </select>
+          </label>
+          <label class="field">Warum interessiert Sie LEMONEASY für Ihr Haus?
+            <textarea name="grund" maxlength="400" placeholder="Zwei Sätze reichen."></textarea>
+          </label>
+          <button type="submit" class="btn" style="padding:16px;">Angaben senden</button>
+          <a id="details-skip" href="#" style="font-size:15px;align-self:flex-start;">Überspringen</a>
+        </form>
+        <p id="details-thanks" hidden style="font-size:18px;line-height:1.5;color:#faf9f4;margin:0;">Danke, das hilft uns beim Gespräch.</p>
+      </div>
       <div id="callback-block" style="background:#12120e;border:2px solid #7AD03A;border-radius:10px;padding:22px 24px;margin:0 0 20px;">
         <p style="font-size:18px;line-height:1.6;color:#d8d6cc;margin:0 0 14px;">Ihre Anfrage liegt bei uns vor. Das LEMONEASY-Team ruft Sie innerhalb der nächsten 2 bis 3 Werktage unter der angegebenen Nummer an. In 10 Minuten klären wir, wer im Haus entscheidet, wo das Stück eingesetzt wird und an welche Adresse das Musterstück geht.</p>
         <p style="font-size:16px;line-height:1.55;color:#8f8d82;margin:0;">Das Musterstück geht direkt nach diesem Gespräch auf den Weg. Kostenlos, ohne Bestellverpflichtung.</p>
@@ -102,6 +191,60 @@ gtag('config', 'G-18X7J9MPBW');
     document.getElementById('callback-block').hidden = true;
     document.getElementById('confirm-extra').hidden = true;
     document.getElementById('notsaved-block').hidden = false;
+  }
+
+  // ---- Schritt 2: optional details (2026-12-10) ---------------------------
+  var track = window.leTrack || function () {};
+  var contact = null;
+  try { contact = JSON.parse(sessionStorage.getItem('lemoneasy_de_contact') || 'null'); } catch (e) { contact = null; }
+  var hasEmail = !!(contact && typeof contact.email === 'string' && contact.email.indexOf('@') > 0);
+  var block = document.getElementById('details-block');
+  var dform = document.getElementById('details-form');
+  var thanks = document.getElementById('details-thanks');
+  if (savedFlag === '1' && hasEmail) {
+    block.hidden = false;
+    track('step2_view', {});
+    document.getElementById('details-skip').addEventListener('click', function (e) {
+      e.preventDefault();
+      track('step2_skip', {});
+      block.hidden = true;
+    });
+    dform.addEventListener('submit', async function (e) {
+      e.preventDefault();
+      var btn = dform.querySelector('button[type="submit"]');
+      if (btn.disabled) return;
+      var answers = {};
+      ['art', 'sitzplaetze', 'zitronenProWoche', 'ersteBestellung', 'grund'].forEach(function (k) {
+        var el = dform.elements[k];
+        var v = el ? String(el.value || '').trim() : '';
+        if (v) answers[k] = v;
+      });
+      var filled = Object.keys(answers).length;
+      track('step2_submit', { fields_filled: filled });
+      if (!filled) { block.hidden = true; return; }
+      btn.disabled = true;
+      btn.textContent = 'Wird gesendet...';
+      var body = {
+        client: 'lemoneasy',
+        asset: 'de-hotel-callback',
+        email: contact.email,
+        firstName: contact.firstName || '',
+        lastName: contact.lastName || '',
+        step: 'details'
+      };
+      for (var k in answers) body[k] = answers[k];
+      // No eventId, no Lead pixel, no generate_lead: the lead was counted on
+      // step 1. The server treats this as a repeat touch on the same row.
+      try {
+        await fetch('https://www.founderscale.ceo/api/lp-optin', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body)
+        });
+      } catch (err) {}
+      dform.hidden = true;
+      thanks.hidden = false;
+    });
   }
 })();
 </script>

@@ -7,6 +7,20 @@
 <meta name="description" content="Eine Zitronenpresse aus Edelstahl, gefertigt in Baden-Württemberg. Ein Musterstück kostenlos auf Ihren Tisch, nach einem kurzen Gespräch.">
 <meta name="robots" content="noindex">
 
+<!-- Hero variant by utm_content (2026-12-10). Runs before first paint so the
+     wrong hero never flashes: a class on <html> picks the hero, CSS hides the
+     other. "reel" anywhere in utm_content (any case) gets the reel hero; every
+     other value, no utm and the literal {{ad.name}} keep the control hero,
+     which is C3-02's message match and must not change. No ad change. -->
+<script>
+(function () {
+  var v = 'control';
+  try { if (/reel/i.test(new URLSearchParams(window.location.search).get('utm_content') || '')) v = 'reel'; } catch (e) {}
+  window.__heroVariant = v;
+  document.documentElement.className += ' hv-' + v;
+})();
+</script>
+
 <!-- Meta Pixel. On lemoneasy.shop the browser pixel is blocked by the pixel's
      Traffic Permissions allowlist (client-owned pixel); the Lead that counts
      is sent server-side by /api/lp-optin. On a lemoneasy.de subdomain the
@@ -33,7 +47,44 @@ fbq('track', 'PageView');
 window.dataLayer = window.dataLayer || [];
 function gtag(){dataLayer.push(arguments);}
 gtag('js', new Date());
+gtag('set', 'user_properties', { hero_variant: window.__heroVariant });
 gtag('config', 'G-18X7J9MPBW');
+try { window.clarity('set', 'hero_variant', window.__heroVariant); } catch (e) {}
+
+// Measurement helper (spec 2e): every event carries hero_variant and
+// page 'muster'. Event fields used: location, percent, field, reason,
+// hero_variant, fields_filled (registered as GA4 custom dimensions after
+// the merge, in GA4 admin, not here).
+window.leTrack = function (name, params) {
+  var p = { hero_variant: window.__heroVariant, page: 'muster' };
+  for (var k in (params || {})) if (Object.prototype.hasOwnProperty.call(params, k)) p[k] = params[k];
+  try { gtag('event', name, p); } catch (e) {}
+};
+
+// js_error logger (spec 2d). Clarity counts script errors on Android in-app
+// browsers; on the box they reproduce only as Meta's pixel probing an in-app
+// bridge. This confirms it on real devices: GA4 js_error with message
+// (first 100 chars), source_host and line, at most 3 per page view, plus a
+// Clarity event so the recordings can be filtered. Never throws.
+(function () {
+  var sent = 0;
+  function host(src) { try { return src ? new URL(src, window.location.href).host : 'inline'; } catch (e) { return 'unknown'; } }
+  function report(message, src, line) {
+    if (sent >= 3) return;
+    sent += 1;
+    try {
+      window.leTrack('js_error', { message: String(message || '').slice(0, 100), source_host: host(src), line: Number(line) || 0 });
+      if (window.clarity) window.clarity('event', 'js_error');
+    } catch (e) {}
+  }
+  window.addEventListener('error', function (e) {
+    report(e && e.message, e && e.filename, e && e.lineno);
+  });
+  window.addEventListener('unhandledrejection', function (e) {
+    var r = e && e.reason;
+    report(r && r.message ? r.message : String(r), r && r.stack ? (String(r.stack).match(/https?:\/\/[^\s)]+/) || [''])[0] : '', 0);
+  });
+})();
 </script>
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -75,28 +126,66 @@ gtag('config', 'G-18X7J9MPBW');
   figure{margin:0;}
   figcaption{font-size:13px;color:#8f8d82;margin-top:8px;}
   .legend{font-size:13px;letter-spacing:.12em;text-transform:uppercase;color:#8f8d82;margin:14px 0 0;padding-top:18px;border-top:1px solid #26261e;}
+  /* Hero variants (set in <head> before first paint). */
+  .hero-reel{display:none;}
+  html.hv-reel .hero-reel{display:block;}
+  html.hv-reel .hero-control{display:none;}
+  .reel-grid{display:grid;gap:18px;align-items:center;}
+  .reel-img{display:block;width:100%;height:38vh;min-height:220px;max-height:420px;object-fit:cover;object-position:center 30%;border-radius:12px;}
+  @media (min-width:760px){
+    .reel-grid{grid-template-columns:1fr 1fr;gap:40px;}
+    .reel-media{order:2;}
+    .reel-img{height:auto;max-height:none;aspect-ratio:4/5;}
+  }
+  /* The sticky header (about 72px) must not cover the first field. */
+  #anfrage{scroll-margin-top:76px;}
+  @media (max-width:700px){.hide-mobile{display:none !important;}}
+  .field-error{font-size:15px;line-height:1.45;color:#0a0a08;background:#FFF000;border-radius:6px;padding:10px 12px;margin-top:6px;}
+  .field input[aria-invalid="true"]{outline:3px solid #FFF000;outline-offset:0;}
 </style>
 </head>
 <body>
 
 <header style="background:#0a0a08;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:14px 20px;position:sticky;top:0;z-index:50;">
   <img src="img/logo.png" alt="LEMONEASY" style="height:44px;width:auto;display:block;">
-  <a href="#anfrage" class="btn" style="font-size:15px;padding:11px 18px;white-space:nowrap;">Musterstück anfragen</a>
+  <a href="#anfrage" class="btn" data-cta="nav" style="font-size:15px;padding:11px 18px;white-space:nowrap;">Musterstück anfragen</a>
 </header>
 
-<!-- 01 Hero -->
-<section style="background:#0a0a08;background-image:radial-gradient(120% 90% at 72% 8%,#17170f 0%,rgba(10,10,8,0) 62%);color:#faf9f4;padding:56px 20px 0;">
+<!-- 01 Hero, control (C3-02 message match: unchanged) -->
+<section class="hero-control" style="background:#0a0a08;background-image:radial-gradient(120% 90% at 72% 8%,#17170f 0%,rgba(10,10,8,0) 62%);color:#faf9f4;padding:56px 20px 0;">
   <div class="wrap" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(290px,100%),1fr));gap:32px;align-items:center;">
     <div style="padding-bottom:56px;">
       <p class="eyebrow" style="display:inline-block;background:#FFF000;color:#0a0a08;padding:6px 12px;border-radius:4px;margin-bottom:20px;">Für Restaurants, Bars und Hotels</p>
       <h1 class="marker" style="font-size:clamp(34px,6vw,58px);line-height:1.12;margin:0 0 20px;">Zitronensaft schieben <span style="color:#FFF000;">statt pressen.</span></h1>
       <p style="font-size:19px;line-height:1.55;color:#d8d6cc;margin:0 0 28px;max-width:46ch;">Ein Musterstück kostenlos auf Ihren Tisch. LEMONEASY ist eine Zitronenpresse aus Edelstahl, gefertigt in Baden-Württemberg, spülmaschinenfest.</p>
-      <a href="#anfrage" class="btn">Musterstück für mein Haus anfragen</a>
+      <a href="#anfrage" class="btn" data-cta="hero">Musterstück für mein Haus anfragen</a>
       <p style="font-size:14px;color:#8f8d82;margin:14px 0 0;">Kostenlos, ohne Bestellverpflichtung. Erst ein Telefonat von 10 Minuten, dann der Versand.</p>
     </div>
     <div style="align-self:end;display:flex;justify-content:center;position:relative;padding-bottom:40px;">
       <img src="img/muster-hero.jpg" alt="LEMONEASY Zitronenpresse aus Edelstahl auf einem Bett aus Zitronen" style="width:100%;max-width:460px;border-radius:14px;display:block;box-shadow:0 24px 48px -16px rgba(0,0,0,.7);">
       <img src="img/made-in-germany.png" alt="Made in Germany Siegel" width="128" height="128" style="position:absolute;top:-8px;right:6px;width:clamp(88px,13vw,128px);height:auto;display:block;filter:drop-shadow(0 6px 16px rgba(0,0,0,.55));">
+    </div>
+  </div>
+</section>
+
+<!-- 01 Hero, reel (utm_content contains "reel"): message match with the
+     Instagram reel DdBXimfv_Lv ("Mehr Saft. Weniger Aufwand.", the product in
+     a hand over a plate on a restaurant table). The image sits above the H1
+     on a phone so image, H1, subline and button fit in 390 x 844. -->
+<section class="hero-reel" style="background:#0a0a08;color:#faf9f4;padding:14px 20px 24px;">
+  <div class="wrap reel-grid">
+    <div class="reel-media">
+      <picture>
+        <source srcset="img/reel-hero.webp" type="image/webp">
+        <img class="reel-img" src="img/reel-hero.jpg" width="780" height="975" alt="LEMONEASY Zitronenpresse über einem Teller im Restaurant" fetchpriority="high">
+      </picture>
+    </div>
+    <div>
+      <p class="eyebrow" style="display:inline-block;background:#FFF000;color:#0a0a08;padding:5px 10px;border-radius:4px;margin-bottom:12px;font-size:13px;">Für Restaurants, Bars und Hotels</p>
+      <h1 class="marker" style="font-size:clamp(32px,6vw,58px);line-height:1.08;margin:0 0 12px;">Mehr Saft.<br><span style="color:#FFF000;">Weniger Aufwand.</span></h1>
+      <p style="font-size:16px;line-height:1.45;color:#d8d6cc;margin:0 0 16px;max-width:46ch;">Spalte einlegen, schieben, fertig. Ihre Gäste würzen am Tisch selbst, ohne Kerne im Glas und ohne klebrige Finger. Ein Musterstück kostenlos für Ihr Haus.</p>
+      <a href="#anfrage" class="btn" data-cta="hero" style="padding:14px 22px;">Musterstück kostenlos anfragen</a>
+      <p style="font-size:13px;color:#8f8d82;margin:10px 0 0;">Kostenlos, ohne Bestellverpflichtung. Erst ein Telefonat von 10 Minuten, dann der Versand.</p>
     </div>
   </div>
 </section>
@@ -110,14 +199,97 @@ gtag('config', 'G-18X7J9MPBW');
   </div>
 </section>
 
+<!-- 07 Das Musterstück -->
+<section style="background:#0a0a08;color:#faf9f4;padding:72px 20px;border-top:1px solid #1c1c15;">
+  <div class="wrap" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(290px,100%),1fr));gap:40px;align-items:center;">
+    <div>
+      <p class="eyebrow" style="color:#FFF000;">Das Musterstück</p>
+      <h2 class="marker" style="font-size:clamp(28px,4vw,42px);line-height:1.2;margin:0 0 20px;">Ein Stück auf Ihren Tisch, Ihre Gäste entscheiden.</h2>
+      <div style="display:flex;flex-direction:column;gap:12px;font-size:17px;line-height:1.55;color:#d8d6cc;">
+        <p style="margin:0;"><span style="font-weight:bold;color:#faf9f4;">Was kommt.</span> Ein LEMONEASY aus der laufenden Fertigung, dasselbe Stück, das Sie später bestellen würden, ohne Kosten für Sie.</p>
+        <p style="margin:0;"><span style="font-weight:bold;color:#faf9f4;">Wohin.</span> An die Adresse Ihres Hauses in Deutschland.</p>
+        <p style="margin:0;"><span style="font-weight:bold;color:#faf9f4;">Was dann passiert.</span> Nach Ihrer Anfrage ruft Sie das LEMONEASY-Team innerhalb von 2 bis 3 Werktagen persönlich an, 10 Minuten. Darin klären wir, wer im Haus entscheidet, wo das Stück eingesetzt wird und an welche Adresse es geht.</p>
+        <p style="margin:0;"><span style="font-weight:bold;color:#faf9f4;">Die eine Bedingung.</span> Das Musterstück wird nach dem Gespräch versendet. Wir versenden keine Muster ohne Gespräch, weil wir Häuser suchen, die es einsetzen, und keine Schubladen, in denen es liegt.</p>
+        <p style="margin:0;"><span style="font-weight:bold;color:#faf9f4;">Ohne Verpflichtung.</span> Sie testen es im Service, mit Ihrem Team und Ihren Gästen. Überzeugt es nicht, endet es dort.</p>
+      </div>
+    </div>
+    <img class="hide-mobile" src="img/muster-hero.jpg" alt="Das LEMONEASY Musterstück" loading="lazy" style="width:100%;max-width:440px;border-radius:10px;display:block;justify-self:center;">
+  </div>
+</section>
+
+<!-- 08 Formular -->
+<section id="anfrage" style="background:#0a0a08;background-image:radial-gradient(110% 70% at 50% 0%,#16160f 0%,rgba(10,10,8,0) 60%);color:#faf9f4;padding:72px 20px 88px;border-top:1px solid #1c1c15;">
+  <div style="max-width:560px;margin:0 auto;">
+    <h2 class="marker" style="font-size:clamp(28px,4vw,40px);line-height:1.2;margin:0 0 12px;">Sagen Sie uns, wohin das Stück geht.</h2>
+    <p style="font-size:17px;line-height:1.55;color:#d8d6cc;margin:0 0 32px;">Wir versenden keine Muster blind. Sagen Sie uns, wer Sie sind und welches Haus Sie führen; danach rufen wir Sie an, dann der Versand.</p>
+
+    <form id="lead-form" novalidate style="display:flex;flex-direction:column;gap:18px;">
+      <div class="two">
+        <label class="field">Vorname<input name="firstName" required autocomplete="given-name"></label>
+        <label class="field">Nachname<input name="lastName" required autocomplete="family-name"></label>
+      </div>
+      <label class="field">Name des Hauses<input name="haus" required autocomplete="organization" placeholder="Restaurant, Bar, Hotel, Café"></label>
+      <label class="field">Ihre Rolle
+        <select name="rolle" required>
+          <option value="" disabled selected>Bitte wählen</option>
+          <option value="inhaber">Inhaber / Inhaberin</option>
+          <option value="geschaeftsfuehrer">Geschäftsführung</option>
+          <option value="kuechenchef">Küchenchef / Küchenchefin</option>
+          <option value="fb">F&amp;B-Leitung</option>
+          <option value="service">Service</option>
+          <option value="sonstiges">Sonstiges</option>
+        </select>
+      </label>
+      <label class="field">Ort<input name="ort" required autocomplete="address-level2" placeholder="Stadt"></label>
+      <div class="field"><label for="telefon">Telefonnummer des Hauses oder Ihre Mobilnummer</label>
+        <input id="telefon" name="telefon" type="tel" required autocomplete="tel" inputmode="tel" placeholder="07161 12345 oder 0151 12345678" title="Vorwahl und Rufnummer" aria-describedby="telefon-hint telefon-error">
+        <!-- Hinweis, keine Sperre. Bis 2026-09-19 hat eine Prüfung im Browser
+             das Absenden bei einer "unpassenden" Nummer blockiert und den Cursor
+             hierher zurückgesetzt, ohne dass der Fehlertext (er stand neben dem
+             Button, außerhalb des Bildschirms) sichtbar war. Echte Besucher
+             haben zweimal getippt und aufgegeben. Der Server lehnt nie eine
+             Nummer ab; er markiert sie nur. Also blockiert die Seite nur offensichtlichen
+             Unsinn (siehe unten), alles andere ist ein Hinweis. -->
+        <span id="telefon-hint" role="status" hidden style="font-size:14px;color:#FFF000;margin-top:6px;"></span>
+        <!-- Harte Sperre nur für offensichtlichen Unsinn (seit 2026-12-10,
+             "0000" kam am 8.12. durch): weniger als 6 Ziffern, lauter gleiche
+             Ziffern, eine glatte Folge wie 123456, eine Vorwahl außer +49,
+             +43, +41. Der Grund steht HIER am Feld, das Feld wird in die
+             Mitte gescrollt und fokussiert. Alles andere bleibt ein Hinweis
+             (Commit e46166a). Dieselbe Regel markiert der Server
+             (phoneJunk in FounderScale phone-validate.js). -->
+        <span id="telefon-error" class="field-error" role="alert" hidden>Bitte geben Sie eine echte Telefonnummer mit Vorwahl an, zum Beispiel 0711 123456 oder 0151 12345678. Wir rufen Sie vor dem Versand kurz an.</span>
+      </div>
+      <label class="field">E-Mail<input name="email" type="email" required autocomplete="email"></label>
+      <!-- Honeypot. Echte Besucher sehen und füllen dieses Feld nie. Der Name
+           muss "website" bleiben: das ist das Feld, das /api/lp-optin für
+           diesen Kunden prüft. -->
+      <input name="website" type="text" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;top:-9999px;width:1px;height:1px;opacity:0;pointer-events:none;">
+      <p id="form-error" role="alert" aria-live="assertive" hidden style="margin:0;font-size:15px;color:#FFF000;"></p>
+      <p id="kaufinteresse" style="margin:6px 0 0;font-size:16px;line-height:1.5;font-weight:bold;color:#FFF000;">Nur für Gastronomie und Gewerbe. Mindestbestellung 10 Stück.<br>Bitte nur ausfüllen, wenn Sie ernsthaft am Kauf interessiert sind.</p>
+      <button type="submit" class="btn" style="padding:18px;margin-top:6px;">Musterstück anfragen</button>
+      <p style="font-size:13px;color:#8f8d82;margin:0;">Ihre Angaben nutzen wir für das Gespräch und den Versand des Musterstücks. Kein Newsletter. Details in der <a class="ondark" href="https://lemoneasy.de/policies/privacy-policy" target="_blank" rel="noopener">Datenschutzerklärung</a>.</p>
+    </form>
+  </div>
+</section>
+
+<!-- Mehr über LEMONEASY: everything that used to sit between the problem
+     block and the form, now below the form so the form starts in the top
+     35% of the page at 390 px (spec 2c.4). -->
+<section style="background:#0a0a08;color:#faf9f4;padding:40px 20px 8px;border-top:1px solid #1c1c15;">
+  <div class="wrap">
+    <h2 class="marker" style="font-size:clamp(24px,3.4vw,34px);line-height:1.2;margin:0;color:#FFF000;">Mehr über LEMONEASY</h2>
+  </div>
+</section>
+
 <!-- 03 So sieht es auf dem Tisch aus -->
 <section style="background:#0a0a08;color:#faf9f4;padding:72px 20px;border-top:1px solid #1c1c15;">
   <div class="wrap">
     <p class="eyebrow" style="color:#FFF000;">Auf dem Tisch</p>
     <h2 class="marker" style="font-size:clamp(28px,4vw,42px);line-height:1.2;margin:0 0 32px;">Ein Teil auf jedem gedeckten Tisch, so groß wie ein Salzstreuer.</h2>
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(280px,100%),1fr));gap:16px;">
-      <figure><img src="img/tisch-am-meer.jpg" alt="Gedeckter Restauranttisch mit LEMONEASY neben dem Weinglas" style="width:100%;border-radius:10px;display:block;"><figcaption>Am gedeckten Tisch: der Gast dosiert selbst, ohne die Frucht anzufassen.</figcaption></figure>
-      <figure><img src="img/fischteller.jpg" alt="Gegrillter Fisch mit LEMONEASY und Zitronenspalte am Tellerrand" style="width:100%;border-radius:10px;display:block;"><figcaption>Am Fischteller: die Spalte liegt in der Presse, der Saft geht auf den Fisch.</figcaption></figure>
+      <figure><img loading="lazy" src="img/tisch-am-meer.jpg" alt="Gedeckter Restauranttisch mit LEMONEASY neben dem Weinglas" style="width:100%;border-radius:10px;display:block;"><figcaption>Am gedeckten Tisch: der Gast dosiert selbst, ohne die Frucht anzufassen.</figcaption></figure>
+      <figure><img loading="lazy" src="img/fischteller.jpg" alt="Gegrillter Fisch mit LEMONEASY und Zitronenspalte am Tellerrand" style="width:100%;border-radius:10px;display:block;"><figcaption>Am Fischteller: die Spalte liegt in der Presse, der Saft geht auf den Fisch.</figcaption></figure>
     </div>
   </div>
 </section>
@@ -127,7 +299,7 @@ gtag('config', 'G-18X7J9MPBW');
   <div class="wrap">
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:40px;align-items:center;">
       <figure>
-        <img src="img/manfred-workshop.jpg" alt="Manfred, der Gründer, in der Fertigung in Baden-Württemberg" style="width:100%;border-radius:10px;display:block;">
+        <img loading="lazy" src="img/manfred-workshop.jpg" alt="Manfred, der Gründer, in der Fertigung in Baden-Württemberg" style="width:100%;border-radius:10px;display:block;">
         <figcaption style="font-size:14px;margin-top:10px;">Manfred, der Gründer, in der Fertigung. In den Händen: das Werkzeug, mit dem LEMONEASY gefertigt wird.</figcaption>
       </figure>
       <div>
@@ -144,9 +316,9 @@ gtag('config', 'G-18X7J9MPBW');
       </div>
     </div>
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr));gap:16px;margin-top:40px;">
-      <figure><img src="img/plant.jpg" alt="Die Fertigung in Baden-Württemberg" style="width:100%;height:300px;object-fit:cover;border-radius:8px;display:block;"><figcaption>Die Fertigung in Baden-Württemberg.</figcaption></figure>
-      <figure><img src="img/manfred-turner.jpg" alt="Manfred in der Fertigung, mit einem Werkzeugteil in der Hand" style="width:100%;height:300px;object-fit:cover;object-position:center 18%;border-radius:8px;display:block;"><figcaption>Eigenes Werkzeug, eigene Teile.</figcaption></figure>
-      <figure><img src="img/manfred-portrait.jpg" alt="Manfred in der Werkstatt" style="width:100%;height:300px;object-fit:cover;object-position:center 15%;border-radius:8px;display:block;"><figcaption>Manfred, 84, ein Leben in der deutschen Metallfertigung.</figcaption></figure>
+      <figure><img loading="lazy" src="img/plant.jpg" alt="Die Fertigung in Baden-Württemberg" style="width:100%;height:300px;object-fit:cover;border-radius:8px;display:block;"><figcaption>Die Fertigung in Baden-Württemberg.</figcaption></figure>
+      <figure><img loading="lazy" src="img/manfred-turner.jpg" alt="Manfred in der Fertigung, mit einem Werkzeugteil in der Hand" style="width:100%;height:300px;object-fit:cover;object-position:center 18%;border-radius:8px;display:block;"><figcaption>Eigenes Werkzeug, eigene Teile.</figcaption></figure>
+      <figure><img loading="lazy" src="img/manfred-portrait.jpg" alt="Manfred in der Werkstatt" style="width:100%;height:300px;object-fit:cover;object-position:center 15%;border-radius:8px;display:block;"><figcaption>Manfred, 84, ein Leben in der deutschen Metallfertigung.</figcaption></figure>
     </div>
   </div>
 </section>
@@ -181,13 +353,13 @@ gtag('config', 'G-18X7J9MPBW');
     <p class="eyebrow" style="color:#7a7768;">Was auf Ihren Tisch kommt</p>
     <h2 class="marker" style="font-size:clamp(28px,4vw,42px);line-height:1.2;margin:0 0 32px;color:#0a0a08;">Zwei Teile Edelstahl, kein Ersatzteil, keine Einweisung.</h2>
     <figure style="margin:0 0 12px;border-radius:14px;overflow:hidden;background:#0a0a08;box-shadow:0 2px 4px rgba(10,10,8,.06),0 24px 56px -28px rgba(10,10,8,.45);">
-      <video src="img/product-demo.mp4" poster="img/product-demo-poster.jpg" autoplay muted loop playsinline preload="metadata" style="display:block;width:100%;height:auto;" aria-label="LEMONEASY im Einsatz: eine Zitronenspalte wird direkt ins Glas geschoben."></video>
+      <video src="img/product-demo.mp4" poster="img/product-demo-poster.jpg" autoplay muted loop playsinline preload="none" style="display:block;width:100%;height:auto;" aria-label="LEMONEASY im Einsatz: eine Zitronenspalte wird direkt ins Glas geschoben."></video>
     </figure>
     <p style="font-size:15px;line-height:1.5;color:#7a7768;margin:0 0 48px;max-width:60ch;">Zwanzig Sekunden, ohne Ton. Die einzige Frage, die zählt: Funktioniert es?</p>
     <div class="grid">
       <div style="display:flex;flex-direction:column;gap:16px;">
-        <img src="img/product-top.jpg" alt="LEMONEASY von oben mit eingelegter Zitronenspalte" style="width:100%;border-radius:10px;display:block;background:#fff;">
-        <img src="img/product-in-use.jpg" alt="LEMONEASY im Einsatz über Glas und Teller" style="width:100%;border-radius:10px;display:block;">
+        <img loading="lazy" src="img/product-top.jpg" alt="LEMONEASY von oben mit eingelegter Zitronenspalte" style="width:100%;border-radius:10px;display:block;background:#fff;">
+        <img loading="lazy" src="img/product-in-use.jpg" alt="LEMONEASY im Einsatz über Glas und Teller" style="width:100%;border-radius:10px;display:block;">
       </div>
       <div style="display:flex;flex-direction:column;gap:14px;">
         <div class="card"><p class="t">Schieben statt pressen</p><p class="d">Spalte einlegen, Schieber vor, der Saft läuft gerichtet aus. Ohne die großen Kerne, ohne Kontakt mit der Frucht, bis zu ein Esslöffel Saft aus einer Spalte.</p></div>
@@ -201,117 +373,6 @@ gtag('config', 'G-18X7J9MPBW');
   </div>
 </section>
 
-<!-- 07 Das Musterstück -->
-<section style="background:#0a0a08;color:#faf9f4;padding:72px 20px;border-top:1px solid #1c1c15;">
-  <div class="wrap" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(290px,100%),1fr));gap:40px;align-items:center;">
-    <div>
-      <p class="eyebrow" style="color:#FFF000;">Das Musterstück</p>
-      <h2 class="marker" style="font-size:clamp(28px,4vw,42px);line-height:1.2;margin:0 0 20px;">Ein Stück auf Ihren Tisch, Ihre Gäste entscheiden.</h2>
-      <div style="display:flex;flex-direction:column;gap:12px;font-size:17px;line-height:1.55;color:#d8d6cc;">
-        <p style="margin:0;"><span style="font-weight:bold;color:#faf9f4;">Was kommt.</span> Ein LEMONEASY aus der laufenden Fertigung, dasselbe Stück, das Sie später bestellen würden, ohne Kosten für Sie.</p>
-        <p style="margin:0;"><span style="font-weight:bold;color:#faf9f4;">Wohin.</span> An die Adresse Ihres Hauses in Deutschland.</p>
-        <p style="margin:0;"><span style="font-weight:bold;color:#faf9f4;">Was dann passiert.</span> Nach Ihrer Anfrage ruft Sie das LEMONEASY-Team innerhalb von 2 bis 3 Werktagen persönlich an, 10 Minuten. Darin klären wir, wer im Haus entscheidet, wo das Stück eingesetzt wird und an welche Adresse es geht.</p>
-        <p style="margin:0;"><span style="font-weight:bold;color:#faf9f4;">Die eine Bedingung.</span> Das Musterstück wird nach dem Gespräch versendet. Wir versenden keine Muster ohne Gespräch, weil wir Häuser suchen, die es einsetzen, und keine Schubladen, in denen es liegt.</p>
-        <p style="margin:0;"><span style="font-weight:bold;color:#faf9f4;">Ohne Verpflichtung.</span> Sie testen es im Service, mit Ihrem Team und Ihren Gästen. Überzeugt es nicht, endet es dort.</p>
-      </div>
-    </div>
-    <img src="img/muster-hero.jpg" alt="Das LEMONEASY Musterstück" style="width:100%;max-width:440px;border-radius:10px;display:block;justify-self:center;">
-  </div>
-</section>
-
-<!-- 08 Formular -->
-<section id="anfrage" style="background:#0a0a08;background-image:radial-gradient(110% 70% at 50% 0%,#16160f 0%,rgba(10,10,8,0) 60%);color:#faf9f4;padding:72px 20px 88px;border-top:1px solid #1c1c15;">
-  <div style="max-width:560px;margin:0 auto;">
-    <h2 class="marker" style="font-size:clamp(28px,4vw,40px);line-height:1.2;margin:0 0 12px;">Sagen Sie uns, wohin das Stück geht.</h2>
-    <p style="font-size:17px;line-height:1.55;color:#d8d6cc;margin:0 0 32px;">Wir versenden keine Muster blind. Sagen Sie uns, wer Sie sind und welches Haus Sie führen; danach rufen wir Sie an, dann der Versand.</p>
-
-    <form id="lead-form" novalidate style="display:flex;flex-direction:column;gap:18px;">
-      <div class="two">
-        <label class="field">Vorname<input name="firstName" required autocomplete="given-name"></label>
-        <label class="field">Nachname<input name="lastName" required autocomplete="family-name"></label>
-      </div>
-      <label class="field">Name des Hauses<input name="haus" required autocomplete="organization" placeholder="Restaurant, Bar, Hotel, Café"></label>
-      <div class="two">
-        <label class="field">Art des Betriebs
-          <select name="art" required>
-            <option value="" disabled selected>Bitte wählen</option>
-            <option value="restaurant">Restaurant</option>
-            <option value="bar">Bar</option>
-            <option value="hotel">Hotel</option>
-            <option value="cafe">Café</option>
-            <option value="kantine">Kantine / Betriebsgastronomie</option>
-            <option value="sonstiges">Sonstiger Betrieb</option>
-          </select>
-        </label>
-        <label class="field">Ihre Rolle
-          <select name="rolle" required>
-            <option value="" disabled selected>Bitte wählen</option>
-            <option value="inhaber">Inhaber / Inhaberin</option>
-            <option value="geschaeftsfuehrer">Geschäftsführung</option>
-            <option value="kuechenchef">Küchenchef / Küchenchefin</option>
-            <option value="fb">F&amp;B-Leitung</option>
-            <option value="service">Service</option>
-            <option value="sonstiges">Sonstiges</option>
-          </select>
-        </label>
-      </div>
-      <label class="field">Ort<input name="ort" required autocomplete="address-level2" placeholder="Stadt"></label>
-      <div class="field"><label for="telefon">Telefonnummer des Hauses oder Ihre Mobilnummer</label>
-        <input id="telefon" name="telefon" type="tel" required autocomplete="tel" inputmode="tel" placeholder="07161 12345 oder 0151 12345678" title="Vorwahl und Rufnummer" aria-describedby="telefon-hint">
-        <!-- Hinweis, keine Sperre. Bis 2026-09-19 hat eine Prüfung im Browser
-             das Absenden bei einer "unpassenden" Nummer blockiert und den Cursor
-             hierher zurückgesetzt, ohne dass der Fehlertext (er stand neben dem
-             Button, außerhalb des Bildschirms) sichtbar war. Echte Besucher
-             haben zweimal getippt und aufgegeben. Der Server lehnt nie eine
-             Nummer ab; er markiert sie nur. Also blockiert die Seite auch nicht. -->
-        <span id="telefon-hint" role="status" hidden style="font-size:14px;color:#FFF000;margin-top:6px;"></span>
-      </div>
-      <label class="field">E-Mail<input name="email" type="email" required autocomplete="email"></label>
-      <label class="field">Warum interessiert Sie LEMONEASY für Ihr Haus?
-        <textarea name="grund" required maxlength="400" placeholder="Zwei Sätze reichen."></textarea>
-      </label>
-
-      <p class="legend">Damit wir das Gespräch vorbereiten können</p>
-      <label class="field">Anzahl Sitzplätze
-        <select name="sitzplaetze" required>
-          <option value="" disabled selected>Bitte wählen</option>
-          <option value="unter_50">Unter 50</option>
-          <option value="50_150">50 bis 150</option>
-          <option value="ueber_150">Über 150</option>
-        </select>
-      </label>
-      <label class="field">Zitronen pro Woche, grob geschätzt
-        <select name="zitronenProWoche" required>
-          <option value="" disabled selected>Bitte wählen</option>
-          <option value="unter_20">Unter 20</option>
-          <option value="20_50">20 bis 50</option>
-          <option value="50_100">50 bis 100</option>
-          <option value="ueber_100">Über 100</option>
-        </select>
-      </label>
-      <label class="field">Wenn das Musterstück bei Ihren Gästen ankommt, wie groß wäre die erste Bestellung?
-        <select name="ersteBestellung" required>
-          <option value="" disabled selected>Bitte wählen</option>
-          <option value="unter_20">Unter 20 Stück</option>
-          <option value="20_50">20 bis 50 Stück</option>
-          <option value="50_100">50 bis 100 Stück</option>
-          <option value="mehrere_haeuser">Mehrere Häuser</option>
-          <option value="unsicher">Noch offen</option>
-          <option value="kein_bedarf">Nur das Musterstück, kein weiterer Bedarf</option>
-        </select>
-      </label>
-      <!-- Honeypot. Echte Besucher sehen und füllen dieses Feld nie. Der Name
-           muss "website" bleiben: das ist das Feld, das /api/lp-optin für
-           diesen Kunden prüft. -->
-      <input name="website" type="text" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;top:-9999px;width:1px;height:1px;opacity:0;pointer-events:none;">
-      <p id="form-error" role="alert" aria-live="assertive" hidden style="margin:0;font-size:15px;color:#FFF000;"></p>
-      <p id="kaufinteresse" style="margin:6px 0 0;font-size:16px;line-height:1.5;font-weight:bold;color:#FFF000;">Nur für Gastronomie und Gewerbe. Mindestbestellung 10 Stück.<br>Bitte nur ausfüllen, wenn Sie ernsthaft am Kauf interessiert sind.</p>
-      <button type="submit" class="btn" style="padding:18px;margin-top:6px;">Musterstück anfragen</button>
-      <p style="font-size:13px;color:#8f8d82;margin:0;">Ihre Angaben nutzen wir für das Gespräch und den Versand des Musterstücks. Kein Newsletter. Details in der <a class="ondark" href="https://lemoneasy.de/policies/privacy-policy" target="_blank" rel="noopener">Datenschutzerklärung</a>.</p>
-    </form>
-  </div>
-</section>
-
 <footer style="background:#0a0a08;border-top:1px solid #22221c;padding:28px 20px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:16px;">
   <img src="img/logo.png" alt="LEMONEASY" style="height:34px;width:auto;display:block;">
   <p style="font-size:13px;color:#8f8d82;margin:0;">LEMONEASY. Gefertigt in Baden-Württemberg. <a class="ondark" href="https://www.lemoneasy.de/">lemoneasy.de</a> · <a class="ondark" href="https://lemoneasy.de/policies/legal-notice" target="_blank" rel="noopener">Impressum</a> · <a class="ondark" href="https://lemoneasy.de/policies/privacy-policy" target="_blank" rel="noopener">Datenschutz</a></p>
@@ -322,22 +383,23 @@ gtag('config', 'G-18X7J9MPBW');
   var form = document.getElementById('lead-form');
   var errEl = document.getElementById('form-error');
   var API = 'https://www.founderscale.ceo/api/lp-optin';
+  var track = window.leTrack || function () {};
+  var heroVariant = window.__heroVariant || 'control';
 
   function showError(msg) { errEl.textContent = msg; errEl.hidden = false; }
+  function clarityEvent(name) { try { if (window.clarity) window.clarity('event', name); } catch (e) {} }
 
-  // Phone HINT, never a gate. Same shape as the server's validateGermanPhone
-  // (7 to 12 significant digits after +49 and the trunk 0, no letters), but
-  // the only thing it does is show a line under the field while the visitor
-  // is typing. The submit path below never reads it. The server is the
-  // authority: it saves every lead and flags an unusable number for the
-  // caller (Daniel sees the raw text on the alert either way).
+  // Phone HINT for everything that is not obvious junk. Same shape as the
+  // server's validateGermanPhone (7 to 12 significant digits after +49 and
+  // the trunk 0, no letters); it only shows a line under the field while the
+  // visitor is typing and never stops the submit.
   //
-  // Why no gate: until 2026-09-19 this same check blocked the submit, focused
-  // the field, and wrote the error next to the button, which on a phone is
-  // off-screen. Clarity showed a real Instagram visitor (2026-09-17, 8 min,
-  // 26 taps) submit twice, land on this field twice with no visible reason,
-  // and leave. A restaurant that types both numbers ("030 ... oder 0170 ...",
-  // which the label invites) or a "Tel:" prefix failed the check every time.
+  // Why mostly no gate: until 2026-09-19 this check blocked the submit,
+  // focused the field, and wrote the error next to the button, which on a
+  // phone is off-screen. Clarity showed a real Instagram visitor (2026-09-17,
+  // 8 min, 26 taps) submit twice, land on this field twice with no visible
+  // reason, and leave (commit e46166a). A restaurant that types both numbers
+  // ("030 ... oder 0170 ...") or a "Tel:" prefix must still get through.
   function significantDigits(raw) {
     var d = String(raw || '').replace(/\D/g, '');
     if (d.indexOf('00') === 0) d = d.slice(2);
@@ -354,6 +416,42 @@ gtag('config', 'G-18X7J9MPBW');
     return true;
   }
 
+  // HARD block, only for obvious junk (2026-12-10; "0000" got through on
+  // Dec 8). Identical to phoneJunkReason in FounderScale
+  // client/api/_lib/phone-validate.js, which flags the same cases server side.
+  // Notes ("Tel:", "(Küche)") are ignored. Junk when the digits as typed are
+  // all the same or one straight run (123456, 1234567890), when a + or 00
+  // prefix names a country other than 49, 43, 41, or when fewer than 6
+  // significant digits remain after the country code and the trunk 0.
+  function isStraightRun(d) {
+    if (d.length < 2) return false;
+    var step = (Number(d.charAt(1)) - Number(d.charAt(0)) + 10) % 10;
+    if (step !== 1 && step !== 9) return false;
+    for (var i = 1; i < d.length; i += 1) {
+      if ((Number(d.charAt(i)) - Number(d.charAt(i - 1)) + 10) % 10 !== step) return false;
+    }
+    return true;
+  }
+  function phoneJunkReason(raw) {
+    var kept = String(raw || '').replace(/[^\d+]/g, '');
+    var typed = kept.replace(/\D/g, '');
+    if (/^(\d)\1+$/.test(typed)) return 'repeated';
+    if (isStraightRun(typed)) return 'run';
+    var d = typed;
+    var intl = kept.charAt(0) === '+';
+    if (!intl && /^00[1-9]/.test(d)) { intl = true; d = d.slice(2); }
+    if (intl) {
+      var cc = ['49', '43', '41'].filter(function (c) { return d.indexOf(c) === 0; })[0];
+      if (!cc) return 'country';
+      d = d.slice(cc.length);
+    }
+    if (d.charAt(0) === '0') d = d.slice(1);
+    if (d.length < 6) return 'too_short';
+    if (/^(\d)\1+$/.test(d)) return 'repeated';
+    return '';
+  }
+  window.lePhoneJunkReason = phoneJunkReason;
+
   function readCookie(k) {
     try {
       var m = document.cookie.match(new RegExp('(^|; )' + k + '=([^;]*)'));
@@ -361,20 +459,31 @@ gtag('config', 'G-18X7J9MPBW');
     } catch (e) { return ''; }
   }
 
+  var tel = form.querySelector('[name="telefon"]');
+  var hint = document.getElementById('telefon-hint');
+  var telErr = document.getElementById('telefon-error');
+
+  function clearPhoneBlock() {
+    if (!telErr.hidden) telErr.hidden = true;
+    tel.removeAttribute('aria-invalid');
+  }
+  function showPhoneBlock() {
+    hint.hidden = true;
+    telErr.hidden = false;
+    tel.setAttribute('aria-invalid', 'true');
+    try { tel.scrollIntoView({ block: 'center' }); } catch (e) { tel.scrollIntoView(); }
+    try { tel.focus({ preventScroll: true }); } catch (e) { tel.focus(); }
+  }
+
   (function () {
-    var tel = form.querySelector('[name="telefon"]');
-    var hint = document.getElementById('telefon-hint');
     if (!tel || !hint) return;
     function refresh() {
       var v = String(tel.value || '');
-      // "07161 12345 (Küche)" or "Tel: 030 123456" is a fine number with a
-      // note on it; Daniel gets the note on the alert. No hint for that.
-      if (!v.trim() || phoneLooksGerman(v) || phoneLooksGerman(v.replace(/[a-zA-Z]/g, ''))) {
+      // Junk gets the hard message on submit, not a "Sie können trotzdem
+      // absenden" hint that the submit would then contradict.
+      if (!v.trim() || phoneJunkReason(v) || phoneLooksGerman(v) || phoneLooksGerman(v.replace(/[a-zA-Z]/g, ''))) {
         hint.hidden = true; hint.textContent = ''; return;
       }
-      // Diagnose in this order. Too long is the common case for a house
-      // (switchboard plus Durchwahl, or house line plus mobile), and telling
-      // that owner "mit Vorwahl" asks for what is already there.
       var n = significantDigits(v).length;
       var msg = n > 12
         ? 'Wir rufen Sie unter dieser Nummer an. Bitte prüfen Sie die Nummer kurz. Sie können trotzdem absenden.'
@@ -385,16 +494,81 @@ gtag('config', 'G-18X7J9MPBW');
       hint.hidden = false;
     }
     tel.addEventListener('blur', refresh);
-    tel.addEventListener('input', function () { if (!hint.hidden) refresh(); });
+    tel.addEventListener('input', function () {
+      clearPhoneBlock();
+      if (!hint.hidden) refresh();
+    });
   })();
+
+  // ---- Measurement (spec 2e) ----------------------------------------------
+  // cta_click: nav, hero, inline (any other link to #anfrage).
+  Array.prototype.forEach.call(document.querySelectorAll('a[href="#anfrage"]'), function (a) {
+    a.addEventListener('click', function () { track('cta_click', { location: a.getAttribute('data-cta') || 'inline' }); });
+  });
+  // scroll_depth 25/50/75, once each (GA4's built-in scroll stays at 90).
+  (function () {
+    var marks = [25, 50, 75];
+    var done = {};
+    function onScroll() {
+      var h = document.documentElement.scrollHeight - window.innerHeight;
+      if (h <= 0) return;
+      var pct = (window.scrollY / h) * 100;
+      marks.forEach(function (m) {
+        if (!done[m] && pct >= m) { done[m] = true; track('scroll_depth', { percent: m }); }
+      });
+      if (done[75]) window.removeEventListener('scroll', onScroll);
+    }
+    window.addEventListener('scroll', onScroll, { passive: true });
+  })();
+  // form_visible: once, when the form first reaches 50% in the viewport.
+  (function () {
+    if (!('IntersectionObserver' in window)) return;
+    var io = new IntersectionObserver(function (entries) {
+      entries.forEach(function (en) {
+        if (en.isIntersecting && en.intersectionRatio >= 0.5) {
+          track('form_visible', {});
+          io.disconnect();
+        }
+      });
+    }, { threshold: [0.5] });
+    io.observe(form);
+  })();
+  // form_first_focus (GA4's form_start stays) and form_field_focus per field.
+  (function () {
+    var first = false;
+    var seen = {};
+    form.addEventListener('focusin', function (e) {
+      var el = e.target;
+      var name = el && el.name;
+      if (!name || name === 'website') return;
+      if (!first) { first = true; track('form_first_focus', { field: name }); }
+      if (!seen[name]) { seen[name] = true; track('form_field_focus', { field: name }); }
+    });
+  })();
+  function submitError(reason) {
+    track('form_submit_error', { reason: reason });
+    clarityEvent('form_submit_error');
+  }
+  var submitBtn = form.querySelector('button[type="submit"]');
+  submitBtn.addEventListener('click', function () { track('form_submit_attempt', {}); });
 
   form.addEventListener('submit', async function (e) {
     e.preventDefault();
     errEl.hidden = true;
-    if (!form.checkValidity()) { form.reportValidity(); return; }
+    if (!form.checkValidity()) {
+      var bad = form.querySelector(':invalid');
+      submitError('validation_' + ((bad && bad.name) || 'unknown'));
+      form.reportValidity();
+      return;
+    }
+    if (phoneJunkReason(tel.value)) {
+      submitError('phone_junk');
+      showPhoneBlock();
+      return;
+    }
     var fd = new FormData(form);
     var lead = Object.fromEntries(fd.entries());
-    var btn = form.querySelector('button[type="submit"]');
+    var btn = submitBtn;
     if (btn.disabled) return;
     btn.disabled = true;
     btn.textContent = 'Wird gesendet...';
@@ -413,6 +587,7 @@ gtag('config', 'G-18X7J9MPBW');
 
     var data = {};
     var saved = false;
+    var networkFailed = false;
     try {
       var res = await fetch(API, {
         method: 'POST',
@@ -433,14 +608,12 @@ gtag('config', 'G-18X7J9MPBW');
           haus: lead.haus,
           // HubSpot fills the company from `hotel` on this route.
           hotel: lead.haus,
-          art: lead.art,
           rolle: lead.rolle,
           ort: lead.ort,
           telefon: lead.telefon,
-          grund: lead.grund,
-          sitzplaetze: lead.sitzplaetze,
-          zitronenProWoche: lead.zitronenProWoche,
-          ersteBestellung: lead.ersteBestellung,
+          // Art, Sitzplätze, Zitronen pro Woche, Erste Bestellung and Grund
+          // moved to the optional step 2 (schritt-2/) on 2026-12-10.
+          heroVariant: heroVariant,
           website: lead.website,
           eventId: eventId,
           fbc: fbc,
@@ -449,7 +622,8 @@ gtag('config', 'G-18X7J9MPBW');
       });
       data = await res.json().catch(function () { return {}; });
       saved = !!(data && data.saved === true);
-    } catch (err) {}
+    } catch (err) { networkFailed = true; }
+    if (!saved) submitError(networkFailed ? 'network' : 'not_saved');
 
     // Booking link comes from the server (LEMONEASY_DE_BOOKING_URL). Hand it
     // to Schritt 2 via sessionStorage; Schritt 2 degrades to "wir melden uns"
@@ -458,10 +632,11 @@ gtag('config', 'G-18X7J9MPBW');
       if (data && data.bookingUrl) sessionStorage.setItem('lemoneasy_de_booking', data.bookingUrl);
       sessionStorage.setItem('lemoneasy_de_name', lead.firstName || '');
       // Schritt 2 tells "saved, Roman calls" apart from "not saved, try again",
-      // and prefills the HubSpot booking form so the booking email matches the
-      // registration email (the booking-to-lead match keys on it).
+      // and its optional details form posts with this contact's email so the
+      // answers land on the same lead row.
       sessionStorage.setItem('lemoneasy_de_saved', saved ? '1' : '0');
       sessionStorage.setItem('lemoneasy_de_contact', JSON.stringify({ firstName: lead.firstName || '', lastName: lead.lastName || '', email: lead.email || '' }));
+      sessionStorage.setItem('lemoneasy_de_hero', heroVariant);
     } catch (err) {}
     var next = 'schritt-2/?name=' + encodeURIComponent(lead.firstName || '');
 
@@ -470,7 +645,8 @@ gtag('config', 'G-18X7J9MPBW');
     // never told about a lead we have no record of.
     if (saved) {
       try { if (window.fbq) window.fbq('track', 'Lead', {}, { eventID: eventId }); } catch (err) {}
-      try { if (window.gtag) window.gtag('event', 'generate_lead'); } catch (err) {}
+      try { if (window.gtag) window.gtag('event', 'generate_lead', { hero_variant: heroVariant, page: 'muster' }); } catch (err) {}
+      clarityEvent('generate_lead');
       setTimeout(function () { window.location.href = next; }, 300);
       return;
     }
